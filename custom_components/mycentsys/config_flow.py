@@ -38,19 +38,26 @@ from .const import (
     CONF_OTP,
     CONF_OTP_CHANNEL,
     CONF_PHONE,
+    CONF_PORTAL_EMAIL,
+    CONF_PORTAL_PASSWORD,
     CONF_REGION,
     CONF_SCAN_INTERVAL,
     CONF_SERVICE_TOKEN,
+    CONF_SMS_INTERVAL,
+    CONF_SMS_PAGE_URL,
     CONF_USER_TOKEN,
     DEFAULT_ACTIVATIONS,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_SMS_INTERVAL,
     DOMAIN,
+    GWEB_URL,
     OPTIONAL_ACTIVATIONS,
     OTP_SMS,
     OTP_WHATSAPP,
     REGION_AU,
     REGION_ZA,
 )
+from .sms_parse import parse_sms_page_url
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -248,23 +255,49 @@ class MyCentsysConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class MyCentsysOptionsFlow(OptionsFlow):
-    """Which extra buttons to create, and how often to poll."""
+    """Which extra buttons to create, how often to poll, and texts to read."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        if user_input is not None:
-            return self.async_create_entry(
-                data={
-                    CONF_EXTRA_ACTIVATIONS: user_input[CONF_EXTRA_ACTIVATIONS],
-                    CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
-                    CONF_ENABLE_GWEB: user_input[CONF_ENABLE_GWEB],
-                }
-            )
-
+        errors: dict[str, str] = {}
         options = self.config_entry.options
+
+        if user_input is not None:
+            url = (user_input.get(CONF_SMS_PAGE_URL) or "").strip()
+            email = (user_input.get(CONF_PORTAL_EMAIL) or "").strip()
+            # A blank password box keeps the one already saved.
+            password = user_input.get(CONF_PORTAL_PASSWORD) or options.get(
+                CONF_PORTAL_PASSWORD, ""
+            )
+            if url:
+                host = GWEB_URL[self.config_entry.data[CONF_REGION]].removeprefix(
+                    "https://"
+                )
+                try:
+                    parse_sms_page_url(url, host)
+                except ValueError:
+                    errors[CONF_SMS_PAGE_URL] = "invalid_sms_page"
+                if not (email and password):
+                    errors["base"] = "portal_login_required"
+            if not errors:
+                return self.async_create_entry(
+                    data={
+                        CONF_EXTRA_ACTIVATIONS: user_input[CONF_EXTRA_ACTIVATIONS],
+                        CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL]),
+                        CONF_ENABLE_GWEB: user_input[CONF_ENABLE_GWEB],
+                        CONF_SMS_PAGE_URL: url,
+                        CONF_PORTAL_EMAIL: email,
+                        CONF_PORTAL_PASSWORD: password if url else "",
+                        CONF_SMS_INTERVAL: int(
+                            user_input.get(CONF_SMS_INTERVAL, DEFAULT_SMS_INTERVAL)
+                        ),
+                    }
+                )
+
         return self.async_show_form(
             step_id="init",
+            errors=errors,
             data_schema=vol.Schema(
                 {
                     vol.Required(
@@ -295,6 +328,33 @@ class MyCentsysOptionsFlow(OptionsFlow):
                         CONF_ENABLE_GWEB,
                         default=options.get(CONF_ENABLE_GWEB, True),
                     ): BooleanSelector(),
+                    vol.Optional(
+                        CONF_SMS_PAGE_URL,
+                        description={
+                            "suggested_value": options.get(CONF_SMS_PAGE_URL, "")
+                        },
+                    ): TextSelector(TextSelectorConfig(type=TextSelectorType.URL)),
+                    vol.Optional(
+                        CONF_PORTAL_EMAIL,
+                        description={
+                            "suggested_value": options.get(CONF_PORTAL_EMAIL, "")
+                        },
+                    ): TextSelector(TextSelectorConfig(type=TextSelectorType.EMAIL)),
+                    vol.Optional(CONF_PORTAL_PASSWORD): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    ),
+                    vol.Required(
+                        CONF_SMS_INTERVAL,
+                        default=options.get(CONF_SMS_INTERVAL, DEFAULT_SMS_INTERVAL),
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=30,
+                            max=3600,
+                            step=10,
+                            mode=NumberSelectorMode.BOX,
+                            unit_of_measurement="s",
+                        )
+                    ),
                 }
             ),
         )

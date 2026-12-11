@@ -81,6 +81,51 @@ You have two ways to give it to the integration:
 
 The file is listed in `.gitignore`, so it will not follow the repository around.
 
+## Reading texts on a GSM device's SIM
+
+A G-Ultra's SIM can receive texts, and G-Web shows them on the device's texts
+page. The integration can read that page and bring each new text into Home
+Assistant, for example to catch confirmation codes.
+
+The app API has no call for texts, so this signs in to the G-Web **website**
+with your portal email and password. In **Options**, fill in:
+
+- **G-Web texts page address**: on the G-Web website, open the device and
+  pick **SMS Commands**, then paste the address from the browser bar.
+- **G-Web portal email** and **password**: what you use to sign in there.
+- **Texts poll interval**: 60 seconds by default.
+
+You then get:
+
+| Entity / event | Notes |
+|---|---|
+| `sensor.<device>_last_text` | The newest text. Attributes: `received`, `code` (first 4 to 8 digit number), `text` and `recent` (last 10) |
+| `mycentsys_sms_received` event | Fired once per new text, with `gweb_device_id`, `text`, `received` and `code` |
+
+Only rows marked "Incoming SMS" count; commands G-Web sends to the device are
+left out. G-Web does not show who sent a text, so neither does Home Assistant.
+
+Texts already on the page the first time it is read are treated as old. After
+that, the ids of texts already announced are kept across restarts, so a text
+that arrives while Home Assistant is down is still announced once it is back.
+
+```yaml
+automation:
+  - alias: Forward competition texts
+    triggers:
+      - trigger: event
+        event_type: mycentsys_sms_received
+    actions:
+      - action: notify.mobile_app_my_phone
+        data:
+          title: "New text on the gate SIM"
+          message: "{{ trigger.event.data.text }}"
+```
+
+The portal password is kept in the config entry like any other integration
+setting. Scraping a web page is fragile: if G-Web changes the page, the sensor
+goes unavailable until the parser is updated.
+
 ## How triggering works
 
 Opening a gate is not a REST call. The integration fetches a per-user client

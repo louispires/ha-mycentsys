@@ -20,6 +20,10 @@ CONF_USER_TOKEN: Final = "user_token"
 CONF_EXTRA_ACTIVATIONS: Final = "extra_activations"
 CONF_SCAN_INTERVAL: Final = "scan_interval"
 CONF_ENABLE_GWEB: Final = "enable_gweb"
+CONF_SMS_PAGE_URL: Final = "sms_page_url"
+CONF_PORTAL_EMAIL: Final = "portal_email"
+CONF_PORTAL_PASSWORD: Final = "portal_password"
+CONF_SMS_INTERVAL: Final = "sms_interval"
 
 REGION_ZA: Final = "za"
 REGION_AU: Final = "au"
@@ -40,6 +44,9 @@ OTP_WHATSAPP: Final = 1
 OTP_SMS: Final = 2
 
 DEFAULT_SCAN_INTERVAL: Final = 30
+DEFAULT_SMS_INTERVAL: Final = 60
+# Fired once for every new text read off a GSM device's SIM.
+EVENT_SMS_RECEIVED: Final = "mycentsys_sms_received"
 MANUFACTURER: Final = "Centurion Systems"
 # Marks a GSM device in entity ids and device-registry identifiers.
 GWEB_PREFIX: Final = "gweb-"
