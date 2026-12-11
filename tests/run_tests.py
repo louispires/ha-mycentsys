@@ -20,6 +20,7 @@ MODULES = (
     "test_protocol",
     "test_const",
     "test_api_shapes",
+    "test_sms_parse",
     "test_mqtt_session",
     "test_cover_logic",
 )

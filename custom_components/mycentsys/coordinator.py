@@ -30,6 +30,7 @@ from .const import (
 from .gweb import GwebApi, GwebDevice
 from .mqtt_trigger import ActivationOutcome, ActivationSession, CertificateRejected
 from .protocol import derive_key, mac_to_bytes
+from .sms_coordinator import SmsCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -85,6 +86,8 @@ class MyCentsysCoordinator(DataUpdateCoordinator[MyCentsysData]):
         self.api = GatewayApi(session, self.region, user_token=entry.data["user_token"])
         self.gweb: GwebApi | None = None
         self._gweb_session = session
+        # Set by __init__ when the options name a texts page to read.
+        self.sms: SmsCoordinator | None = None
 
         self._locks: dict[str, asyncio.Lock] = {}
         self._config_versions: dict[str, int] = {}

@@ -13,11 +13,16 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import SIGNAL_STRENGTH_DECIBELS_MILLIWATT, EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import MyCentsysConfigEntry
 from .const import (
+    DOMAIN,
     FAMILY_SIREN,
+    GWEB_PREFIX,
+    MANUFACTURER,
     OPERATOR_STATUS,
     POWER_STATUS,
     THEFT_ALARM_STATUS,
@@ -25,6 +30,7 @@ from .const import (
 )
 from .coordinator import MyCentsysCoordinator, MyCentsysDevice
 from .entity import MyCentsysEntity
+from .sms_coordinator import SmsCoordinator
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -85,6 +91,10 @@ async def async_setup_entry(
         if device.is_wifi and device.family != FAMILY_SIREN
         for description in SENSORS
     )
+    sms = coordinator.sms
+    if sms is not None and sms.page.device_id in coordinator.data.gweb_devices:
+        device = coordinator.data.gweb_devices[sms.page.device_id]
+        async_add_entities([MyCentsysLastSmsSensor(sms, device.name, device.imei)])
 
 
 class MyCentsysSensor(MyCentsysEntity, SensorEntity):
@@ -113,3 +123,44 @@ class MyCentsysSensor(MyCentsysEntity, SensorEntity):
         if options is not None and value is not None and value not in options:
             return None
         return value
+
+
+class MyCentsysLastSmsSensor(CoordinatorEntity[SmsCoordinator], SensorEntity):
+    """The newest text on a GSM device's SIM, with the rest as attributes."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Last text"
+    _attr_icon = "mdi:message-text"
+
+    def __init__(self, sms: SmsCoordinator, name: str, imei: str) -> None:
+        super().__init__(sms)
+        device_id = sms.page.device_id
+        self._attr_unique_id = f"{GWEB_PREFIX}{device_id}-last_sms"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{GWEB_PREFIX}{device_id}")},
+            name=name,
+            manufacturer=MANUFACTURER,
+            model="G-Ultra (GSM)",
+            serial_number=imei or None,
+        )
+
+    @property
+    def native_value(self) -> str | None:
+        latest = self.coordinator.data.latest if self.coordinator.data else None
+        # A state is capped at 255 characters; the whole text is an attribute.
+        return latest.text[:255] if latest else None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        data = self.coordinator.data
+        latest = data.latest if data else None
+        if latest is None:
+            return {}
+        return {
+            "received": latest.received,
+            "code": latest.code,
+            "text": latest.text,
+            "recent": [
+                {"received": m.received, "text": m.text} for m in data.messages[:10]
+            ],
+        }

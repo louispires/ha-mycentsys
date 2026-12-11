@@ -44,12 +44,22 @@
         "data": {
           "extra_activations": "Extra buttons",
           "scan_interval": "Status poll interval",
-          "enable_gweb": "Include GSM / 4G (G-Web) devices"
+          "enable_gweb": "Include GSM / 4G (G-Web) devices",
+          "sms_page_url": "G-Web texts page address",
+          "portal_email": "G-Web portal email",
+          "portal_password": "G-Web portal password",
+          "sms_interval": "Texts poll interval"
         },
         "data_description": {
-          "extra_activations": "Open, close and stop are always available on the cover entity. Pick any additional activations you want as buttons. Ones your operator does not support will simply be refused when pressed."
+          "extra_activations": "Open, close and stop are always available on the cover entity. Pick any additional activations you want as buttons. Ones your operator does not support will simply be refused when pressed.",
+          "sms_page_url": "Optional. On the G-Web website, open the device's SMS Commands page and paste its address here to read the texts its SIM receives.",
+          "portal_password": "Leave blank to keep the saved password."
         }
       }
+    },
+    "error": {
+      "invalid_sms_page": "That is not a G-Web texts page address for this region.",
+      "portal_login_required": "Reading texts needs your G-Web portal email and password."
     }
   },
   "services": {

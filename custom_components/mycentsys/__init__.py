@@ -14,12 +14,20 @@ from homeassistant.helpers import device_registry as dr
 
 from .const import (
     CONF_ENABLE_GWEB,
+    CONF_PORTAL_EMAIL,
+    CONF_PORTAL_PASSWORD,
     CONF_SCAN_INTERVAL,
+    CONF_SMS_INTERVAL,
+    CONF_SMS_PAGE_URL,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_SMS_INTERVAL,
     DOMAIN,
     GWEB_PREFIX,
+    GWEB_URL,
 )
 from .coordinator import MyCentsysCoordinator
+from .sms_coordinator import SmsCoordinator
+from .sms_parse import parse_sms_page_url
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +62,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MyCentsysConfigEntry) ->
     if entry.options.get(CONF_ENABLE_GWEB, True):
         await coordinator.async_setup_gweb()
     await coordinator.async_config_entry_first_refresh()
+    await _async_setup_sms(hass, entry, coordinator)
 
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -61,6 +70,39 @@ async def async_setup_entry(hass: HomeAssistant, entry: MyCentsysConfigEntry) ->
 
     _async_register_services(hass)
     return True
+
+
+async def _async_setup_sms(
+    hass: HomeAssistant, entry: MyCentsysConfigEntry, coordinator: MyCentsysCoordinator
+) -> None:
+    """Start reading a GSM device's texts, if the options ask for it.
+
+    Failure here never stops the gates from loading; the texts sensor just
+    shows unavailable until the portal answers.
+    """
+    options = entry.options
+    url = options.get(CONF_SMS_PAGE_URL)
+    email = options.get(CONF_PORTAL_EMAIL)
+    password = options.get(CONF_PORTAL_PASSWORD)
+    if not (url and email and password and coordinator.gweb is not None):
+        return
+    host = GWEB_URL[coordinator.region].removeprefix("https://")
+    try:
+        page = parse_sms_page_url(url, host)
+    except ValueError as err:
+        _LOGGER.warning("Ignoring the G-Web texts page address: %s", err)
+        return
+    sms = SmsCoordinator(
+        hass,
+        entry,
+        coordinator.region,
+        page,
+        email,
+        password,
+        int(options.get(CONF_SMS_INTERVAL, DEFAULT_SMS_INTERVAL)),
+    )
+    await sms.async_refresh()
+    coordinator.sms = sms
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: MyCentsysConfigEntry) -> bool:
